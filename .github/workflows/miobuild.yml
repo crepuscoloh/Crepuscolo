@@ -1,0 +1,36 @@
+name: Compila SideStore
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Scarica codice
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Compila senza firma
+        run: |
+          xcodebuild -workspace SideStore.xcworkspace \
+            -scheme SideStore \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Crea file IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/SideStore.app Payload/
+          zip -r SideStore-Custom.ipa Payload
+
+      - name: Carica IPA finale
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-Custom
+          path: SideStore-Custom.ipa
