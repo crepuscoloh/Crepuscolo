@@ -25,7 +25,7 @@ concurrency:
 jobs:
   build-ipa:
     name: Build Crepuscolo IPA (macOS Xcode)
-    runs-on: xcode-27
+    runs-on: macos-15
 
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -53,7 +53,7 @@ jobs:
           make -B build
           make fakesign
           make ipa
-          ls -lh Crepuscolo.ipa SideStore.ipa
+          ls -lh *.ipa
 
       - name: Upload Crepuscolo.ipa artifact
         uses: actions/upload-artifact@v4
