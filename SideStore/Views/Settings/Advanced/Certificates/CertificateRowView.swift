@@ -25,10 +25,62 @@ struct CertificateRowView: View {
     private var isRemote:      Bool { viewModel.remoteSerials.contains(cert.serialNumber) }
     
     var body: some View {
+        let customAlias = CrepuscoloCertificateVault.shared.metadata(for: cert.serialNumber).alias.trimmingCharacters(in: .whitespacesAndNewlines)
+        let validity = CrepuscoloCertificateVault.shared.validityStatus(for: cert)
+        let matchedProfilesCount = CrepuscoloCertificateVault.shared.matchingProfiles(for: cert).count
+
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text((cert.machineName ?? cert.name) + (isRemote ? " (R)" : ""))
-                    .font(.headline)
+                HStack(spacing: 6) {
+                    Text((customAlias.isEmpty ? (cert.machineName ?? cert.name) : customAlias) + (isRemote ? " (R)" : ""))
+                        .font(.headline)
+                }
+
+                if !customAlias.isEmpty {
+                    Text(cert.machineName ?? cert.name)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+
+                HStack(spacing: 6) {
+                    if validity != .unknown {
+                        let badgeColor: Color = {
+                            switch validity {
+                            case .valid: return .green
+                            case .expiringSoon: return .orange
+                            case .expired: return .red
+                            case .unknown: return .gray
+                            }
+                        }()
+                        Text(validity.label)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(badgeColor)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(badgeColor.opacity(0.15))
+                            .cornerRadius(5)
+                    }
+
+                    if hasPrivateKey {
+                        Text(".p12")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundColor(.green)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.green.opacity(0.14))
+                            .cornerRadius(5)
+                    }
+
+                    if matchedProfilesCount > 0 {
+                        Text("\(matchedProfilesCount) profile\(matchedProfilesCount == 1 ? "" : "s")")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.secondary.opacity(0.14))
+                            .cornerRadius(5)
+                    }
+                }
                 
                 let displaySerial = viewModel.displaySerial(for: cert)
                 (

@@ -23,6 +23,7 @@ struct CertificatesView: View {
     }
     
     @State private var showCreateSheet            = false
+    @State private var showP12KitSheet            = false
     @State private var showFileImporter           = false
     @State private var showRevokeConfirmation     = false
     @State private var showDeactivateConfirmation = false
@@ -51,8 +52,25 @@ struct CertificatesView: View {
                 ActiveCertSectionView(
                     viewModel: viewModel,
                     hasCopiedActiveSerial: $hasCopiedActiveSerial,
-                    onDeactivate: { showDeactivateConfirmation = true }
+                    onDeactivate: { showDeactivateConfirmation = true },
+                    onExportP12: {
+                        if let active = CertificateManager.shared.activeCertificate?.certificate.x509 {
+                            certificateToExport = active
+                            exportPasswordInput = ""
+                            showExportPasswordPrompt = true
+                        }
+                    }
                 )
+
+                Section {
+                    Picker("Filter", selection: $viewModel.filterOption) {
+                        ForEach(CertificateFilterOption.allCases) { option in
+                            Text(option.rawValue).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
                 CertificatesListView(
                     viewModel: viewModel,
                     onRowTap:     { pushDetailView(for: $0) },
@@ -75,6 +93,9 @@ struct CertificatesView: View {
                     onDelete: { certificateToDelete = $0; showDeleteConfirmation = true }
                 )
             }
+            #if !os(tvOS)
+            .searchable(text: $viewModel.searchText, prompt: "Search name, alias, or serial")
+            #endif
             .refreshable {
                 await withCheckedContinuation { continuation in
                     viewModel.loadCertificates(presentingViewController: presentingViewController, isPullToRefresh: true) {
@@ -85,6 +106,13 @@ struct CertificatesView: View {
             .navigationTitle("Certificates")
             .toolbar {
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    SwiftUI.Button {
+                        showP12KitSheet = true
+                    } label: {
+                        Image(systemName: "doc.badge.gearshape")
+                    }
+                    .accessibilityLabel(".p12 Signing Kit")
+
                     SwiftUI.Button {
                         viewModel.isGlobalHideActive.toggle()
                     } label: {
@@ -120,6 +148,11 @@ struct CertificatesView: View {
             SwiftUI.Button("OK", role: .cancel) { viewModel.errorMessage = nil }
         } message: {
             Text(viewModel.errorMessage ?? "An unknown error occurred.")
+        }
+        .sheet(isPresented: $showP12KitSheet) {
+            CrepuscoloP12KitView {
+                viewModel.loadCertificates(presentingViewController: nil)
+            }
         }
         .sheet(isPresented: $showCreateSheet) {
             CreateCertificateSheetView(
@@ -190,8 +223,8 @@ struct CertificatesView: View {
                 }
             }
         }
-        .alert("Export Certificate Password", isPresented: $showExportPasswordPrompt) {
-            SecureField("Password", text: $exportPasswordInput)
+        .alert("Export Certificate (.p12)", isPresented: $showExportPasswordPrompt) {
+            SecureField("Password (optional)", text: $exportPasswordInput)
             SwiftUI.Button("Export") {
                 if let cert = certificateToExport, let signable = viewModel.getSignableCertificate(for: cert.serialNumber) {
                     CertificateExporter.shareP12(signable, password: exportPasswordInput, onShare: { viewModel.shareURL = $0 }) { viewModel.errorMessage = $0 }
@@ -199,7 +232,7 @@ struct CertificatesView: View {
             }
             SwiftUI.Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Set a password to encrypt the exported .p12 certificate file.")
+            Text("Set a password to encrypt the exported .p12 file, or leave blank to export an unencrypted .p12.")
         }
         .alert("Clear Private Key", isPresented: $showClearKeyConfirmation) {
             if let cert = certificateToClearKeyFor {
@@ -382,7 +415,7 @@ private struct CreateCertificateSheetView: View {
     var presentingViewController: UIViewController?
     @Binding var isPresented: Bool
 
-    @State private var machineName: String = "SideStore - \(UIDevice.current.name)"
+    @State private var machineName: String = "Crepuscolo - \(UIDevice.current.name)"
     @State private var selectedCertificateType: CertificateType = .development
 
     private var isPaidWarningVisible: Bool {

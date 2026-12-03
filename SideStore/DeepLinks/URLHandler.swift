@@ -6,6 +6,7 @@
 //  Copyright © 2026 SideStore. All rights reserved.
 
 @preconcurrency import UIKit
+import SwiftUI
 
 @MainActor
 class URLHandler {
@@ -89,6 +90,20 @@ class URLHandler {
             Task {
                 ExportCertificateDialog.present(callbackTemplate: callbackTemplate)
             }
+            return true
+
+        case "certificates":
+            guard let topVC = UIApplication.shared.topViewController() else { return false }
+            let certHost = UIHostingController(rootView: CertificatesView(presentingViewController: topVC))
+            let nav = UINavigationController(rootViewController: certHost)
+            topVC.present(nav, animated: true)
+            return true
+
+        case "tools", "hub":
+            guard let topVC = UIApplication.shared.topViewController() else { return false }
+            let toolsHost = UIHostingController(rootView: CrepuscoloToolsView(presentingViewController: topVC))
+            let nav = UINavigationController(rootViewController: toolsHost)
+            topVC.present(nav, animated: true)
             return true
             
         default:

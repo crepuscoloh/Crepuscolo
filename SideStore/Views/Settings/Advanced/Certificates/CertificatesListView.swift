@@ -29,6 +29,11 @@ struct CertificatesListView: View {
                     Text("No local certificates found.").foregroundColor(.secondary)
                 }
             }
+        } else if viewModel.filteredCertificates.isEmpty {
+            Section(header: Text("Certificates")) {
+                Text("No certificates match your current search or filter.")
+                    .foregroundColor(.secondary)
+            }
         } else {
             ForEach(viewModel.groupedCertificatesList) { group in
                 Section {

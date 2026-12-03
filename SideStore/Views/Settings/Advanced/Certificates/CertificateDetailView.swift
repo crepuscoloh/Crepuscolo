@@ -55,9 +55,100 @@ struct CertificateDetailView: View {
     @State private var copiedIdentifier = false
     @State private var copiedFingerprintSHA1 = false
     @State private var copiedFingerprintSHA256 = false
+
+    @State private var vaultAlias: String = ""
+    @State private var vaultNotes: String = ""
+    @State private var vaultPasswordHint: String = ""
+    @State private var savedVaultFeedback: Bool = false
+    @State private var showExportP12Prompt: Bool = false
+    @State private var exportP12Password: String = ""
+
+    private var isActiveSigningCert: Bool {
+        viewModel.activeSerialNumber == certificate.serialNumber
+    }
+
+    private var matchingLocalProfiles: [ALTProvisioningProfile] {
+        CrepuscoloCertificateVault.shared.matchingProfiles(for: certificate)
+    }
     
     var body: some View {
         Form {
+            Section(header: Text("Crepuscolo Vault & Actions")) {
+                TextField("Custom Nickname (e.g. Paid Dev 2026)", text: $vaultAlias)
+                TextField("Notes", text: $vaultNotes)
+                TextField("Password Hint (optional)", text: $vaultPasswordHint)
+
+                SwiftUI.Button {
+                    let meta = CrepuscoloCertMetadata(
+                        alias: vaultAlias.trimmingCharacters(in: .whitespacesAndNewlines),
+                        notes: vaultNotes.trimmingCharacters(in: .whitespacesAndNewlines),
+                        passwordHint: vaultPasswordHint.trimmingCharacters(in: .whitespacesAndNewlines)
+                    )
+                    CrepuscoloCertificateVault.shared.saveMetadata(meta, for: certificate.serialNumber)
+                    savedVaultFeedback = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        savedVaultFeedback = false
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: savedVaultFeedback ? "checkmark.circle.fill" : "tag.fill")
+                            .foregroundColor(savedVaultFeedback ? .green : .accentColor)
+                        Text(savedVaultFeedback ? "Saved Tag & Notes" : "Save Tag & Notes")
+                    }
+                }
+
+                if let signable = signableCert {
+                    if !isActiveSigningCert {
+                        SwiftUI.Button {
+                            viewModel.makeCertificateActive(certificate)
+                        } label: {
+                            Label("Set as Active Signing Certificate", systemImage: "checkmark.seal.fill")
+                                .foregroundColor(.green)
+                        }
+                    }
+
+                    SwiftUI.Button {
+                        exportP12Password = ""
+                        showExportP12Prompt = true
+                    } label: {
+                        Label("Export as .p12", systemImage: "square.and.arrow.up")
+                    }
+                    .alert("Export .p12 Certificate", isPresented: $showExportP12Prompt) {
+                        SecureField("Password (optional)", text: $exportP12Password)
+                        SwiftUI.Button("Export") {
+                            CertificateExporter.shareP12(signable, password: exportP12Password, onShare: { viewModel.shareURL = $0 }) {
+                                viewModel.errorMessage = $0
+                            }
+                        }
+                        SwiftUI.Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Enter a password to encrypt the exported .p12 file, or leave blank for an unencrypted .p12.")
+                    }
+                }
+            }
+
+            if !matchingLocalProfiles.isEmpty {
+                Section(header: Text("Matching Provisioning Profiles (\(matchingLocalProfiles.count))")) {
+                    ForEach(matchingLocalProfiles, id: \.uuid) { profile in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(profile.name)
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text(profile.expirationDate > Date() ? "Active" : "Expired")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundColor(profile.expirationDate > Date() ? .green : .red)
+                            }
+                            Text(profile.bundleIdentifier)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+
             Section {
                 Section {
                     if let identifier = portalMetadata?.identifier ?? certificate.identifier {
@@ -317,6 +408,20 @@ struct CertificateDetailView: View {
                 } label: {
                     Image(systemName: isRedacted ? "eye.slash" : "eye")
                 }
+            }
+        }
+        .onAppear {
+            let meta = CrepuscoloCertificateVault.shared.metadata(for: certificate.serialNumber)
+            vaultAlias = meta.alias
+            vaultNotes = meta.notes
+            vaultPasswordHint = meta.passwordHint
+        }
+        .sheet(isPresented: Binding<Bool>(
+            get: { viewModel.shareURL != nil },
+            set: { if !$0 { viewModel.shareURL = nil } }
+        )) {
+            if let url = viewModel.shareURL {
+                ActivityViewController(activityItems: [url])
             }
         }
     }

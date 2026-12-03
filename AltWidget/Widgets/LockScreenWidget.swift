@@ -26,8 +26,8 @@ struct TextLockScreenWidget: Widget
                 ComplicationView(apps: entry.apps, date: entry.date, isPlaceholder: entry.isPlaceholder, style: .text)
             }
             .supportedFamilies([.accessoryCircular])
-            .configurationDisplayName("AltWidget (Text)")
-            .description("View remaining days until SideStore expires.")
+            .configurationDisplayName("Crepuscolo (Text)")
+            .description("View remaining days until Crepuscolo expires.")
         }
         else
         {
@@ -35,7 +35,7 @@ struct TextLockScreenWidget: Widget
                 UnsupportedWidgetView(requiredVersion: "iOS 16")
             }
             .supportedFamilies([.systemSmall])
-            .configurationDisplayName("AltWidget (Text)")
+            .configurationDisplayName("Crepuscolo (Text)")
             .description("Requires iOS 16 or later.")
         }
     }
@@ -58,8 +58,8 @@ struct IconLockScreenWidget: Widget
                 ComplicationView(apps: entry.apps, date: entry.date, isPlaceholder: entry.isPlaceholder, style: .icon)
             }
             .supportedFamilies([.accessoryCircular])
-            .configurationDisplayName("AltWidget (Icon)")
-            .description("View remaining days until SideStore expires.")
+            .configurationDisplayName("Crepuscolo (Icon)")
+            .description("View remaining days until Crepuscolo expires.")
         }
         else
         {
@@ -67,7 +67,7 @@ struct IconLockScreenWidget: Widget
                 UnsupportedWidgetView(requiredVersion: "iOS 16")
             }
             .supportedFamilies([.systemSmall])
-            .configurationDisplayName("AltWidget (Icon)")
+            .configurationDisplayName("Crepuscolo (Icon)")
             .description("Requires iOS 16 or later.")
         }
     }

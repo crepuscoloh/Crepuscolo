@@ -16,6 +16,20 @@ private extension Color {
 struct ThemePickerView: View {
     @ObservedObject private var themeManager = ThemeManager.shared
     @State private var selectedColor: Color = Color(uiColor: ThemeManager.shared.primaryColor)
+    @State private var customHexInput: String = ThemeManager.shared.primaryColor.hexString
+    @State private var hexErrorText: String? = nil
+
+    private var appVersionText: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.7.0"
+        return "v\(version) • Installed"
+    }
+
+    private var pillForegroundColor: Color {
+        let uiColor = UIColor(selectedColor)
+        let rgb = uiColor.rgbComponents
+        let luminance = (0.299 * Double(rgb.r) + 0.587 * Double(rgb.g) + 0.114 * Double(rgb.b)) / 255.0
+        return luminance > 0.65 ? .black : .white
+    }
 
     var body: some View {
         ScrollView {
@@ -23,18 +37,21 @@ struct ThemePickerView: View {
                 // Section 1: LIVE INTERFACE PREVIEW
                 previewSection
 
-                // Section 2: FULL SPECTRUM COLOR WHEEL & SELECTION
+                // Section 2: APPEARANCE & OLED BLACK
+                appearanceSection
+
+                // Section 3: FULL SPECTRUM COLOR WHEEL & HEX INPUT
                 #if !os(tvOS)
                 colorWheelSection
                 #endif
 
-                // Section 3: PRESET THEME PALETTES
+                // Section 4: PRESET THEME PALETTES
                 presetsSection
 
-                // Section 4: PRECISE COLOR METRICS
+                // Section 5: PRECISE COLOR METRICS
                 metricsSection
 
-                // Section 5: RESET BUTTON
+                // Section 6: RESET BUTTON
                 resetButtonSection
             }
             .padding(.horizontal, 16)
@@ -48,6 +65,7 @@ struct ThemePickerView: View {
         #endif
         .onAppear {
             selectedColor = Color(uiColor: themeManager.primaryColor)
+            customHexInput = themeManager.primaryColor.hexString
         }
     }
 
@@ -61,10 +79,10 @@ struct ThemePickerView: View {
             VStack(spacing: 16) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("SideStore")
+                        Text("Crepuscolo")
                             .font(.system(size: 18, weight: .bold))
                             .foregroundColor(.white)
-                        Text("v0.6.0 • Installed")
+                        Text(appVersionText)
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(Color.white.opacity(0.6))
                     }
@@ -73,7 +91,7 @@ struct ThemePickerView: View {
                     // Mock Pill Button
                     Text("7 DAYS")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(pillForegroundColor)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(selectedColor)
@@ -108,10 +126,57 @@ struct ThemePickerView: View {
         }
     }
 
+    private var appearanceSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("CREPUSCOLO DISPLAY")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(Color.white.opacity(0.6))
+                .padding(.horizontal, 16)
+
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Appearance Mode")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+
+                    Picker("Appearance Mode", selection: $themeManager.appearanceMode) {
+                        ForEach(AppAppearanceMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+
+                Rectangle()
+                    .fill(Color.settingsDivider)
+                    .frame(height: 0.5)
+                    .padding(.horizontal, 16)
+
+                Toggle(isOn: $themeManager.isOLEDBlackEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("OLED Pure Black")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(.white)
+                        Text("Use true #000000 black backgrounds in Settings & Crepuscolo panels")
+                            .font(.system(size: 12))
+                            .foregroundColor(Color.white.opacity(0.6))
+                    }
+                }
+                .tint(selectedColor)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+            .background(Color.settingsRowBackground)
+            .cornerRadius(14)
+        }
+    }
+
     #if !os(tvOS)
     private var colorWheelSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("COLOR SELECTION & WHEEL")
+            Text("COLOR SELECTION & HEX")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(Color.white.opacity(0.6))
                 .padding(.horizontal, 16)
@@ -127,7 +192,46 @@ struct ThemePickerView: View {
                         .onChange(of: selectedColor) { newColor in
                             let uiColor = UIColor(newColor)
                             themeManager.primaryColor = uiColor
+                            customHexInput = uiColor.hexString
+                            hexErrorText = nil
                         }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+
+                Rectangle()
+                    .fill(Color.settingsDivider)
+                    .frame(height: 0.5)
+                    .padding(.horizontal, 16)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        TextField("#6E6E73", text: $customHexInput)
+                            .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                            .foregroundColor(.white)
+                            .autocapitalization(.allCharacters)
+                            .disableAutocorrection(true)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(Color.black.opacity(0.25))
+                            .cornerRadius(8)
+
+                        SwiftUI.Button("Apply") {
+                            applyCustomHex()
+                        }
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(pillForegroundColor)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(selectedColor)
+                        .cornerRadius(8)
+                    }
+
+                    if let hexErrorText = hexErrorText {
+                        Text(hexErrorText)
+                            .font(.system(size: 12))
+                            .foregroundColor(.red)
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -163,6 +267,8 @@ struct ThemePickerView: View {
                 let uiColor = preset.color
                 selectedColor = Color(uiColor: uiColor)
                 themeManager.primaryColor = uiColor
+                customHexInput = preset.hex
+                hexErrorText = nil
             }) {
                 HStack {
                     Circle()
@@ -187,7 +293,7 @@ struct ThemePickerView: View {
                     if isPresetSelected(preset) {
                         Image(systemName: "checkmark")
                             .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(selectedColor)
+                            .foregroundColor(.white)
                             .padding(.leading, 8)
                     }
                 }
@@ -231,10 +337,12 @@ struct ThemePickerView: View {
         SwiftUI.Button(action: {
             themeManager.resetToDefault()
             selectedColor = Color(uiColor: themeManager.primaryColor)
+            customHexInput = themeManager.primaryColor.hexString
+            hexErrorText = nil
         }) {
             HStack {
                 Spacer()
-                Text("Reset to SideStore Classic")
+                Text("Reset to Crepuscolo Noir")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(.red)
                 Spacer()
@@ -243,6 +351,18 @@ struct ThemePickerView: View {
             .background(Color.settingsRowBackground)
             .cornerRadius(14)
         }
+    }
+
+    private func applyCustomHex() {
+        let trimmed = customHexInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let color = UIColor(hex: trimmed) else {
+            hexErrorText = "Enter a valid 6-digit HEX color (e.g. #6E6E73)."
+            return
+        }
+        hexErrorText = nil
+        selectedColor = Color(uiColor: color)
+        themeManager.primaryColor = color
+        customHexInput = color.hexString
     }
 
     private func isPresetSelected(_ preset: ThemePreset) -> Bool {

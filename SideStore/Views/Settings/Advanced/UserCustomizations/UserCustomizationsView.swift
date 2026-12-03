@@ -15,6 +15,8 @@ private extension Color {
 }
 
 struct UserCustomizationsView: View {
+    @ObservedObject private var themeManager = ThemeManager.shared
+    @ObservedObject private var appLockManager = AppLockManager.shared
     @State private var selectedBackend: GatewayBackend = selectedGatewayBackendCache
     @State private var isBackgroundServiceEnabled: Bool = UserDefaults.standard.isBackgroundServiceEnabled
     @State private var selectedBackgroundServiceMode: BackgroundServiceMode = UserDefaults.standard.backgroundServiceMode
@@ -80,7 +82,50 @@ struct UserCustomizationsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                // Section 0: APPEARANCE & THEMES
+                // Section 0A: CREPUSCOLO SUITE
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("CREPUSCOLO SUITE")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Color.white.opacity(0.6))
+                        .padding(.horizontal, 16)
+
+                    VStack(spacing: 0) {
+                        NavigationLink(destination: CrepuscoloToolsView()) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Crepuscolo Hub & .p12 Toolkit")
+                                        .font(.system(size: 17, weight: .bold))
+                                        .foregroundColor(.white)
+                                    Text("Signing vault overview, .p12 + profile kit, quick source & cleanup")
+                                        .font(.system(size: 12))
+                                        .foregroundColor(Color.white.opacity(0.6))
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(Color.white.opacity(0.4))
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 13)
+                        }
+
+                        #if !os(tvOS)
+                        divider
+
+                        toggleRow(
+                            title: "App Lock (\(appLockManager.biometryDisplayName))",
+                            subtitle: "Protect Crepuscolo certificates and settings with biometric or passcode lock",
+                            isOn: $appLockManager.isEnabled
+                        )
+                        .disabled(!appLockManager.isDeviceAuthAvailable)
+                        .opacity(appLockManager.isDeviceAuthAvailable ? 1.0 : 0.45)
+                        #endif
+                    }
+                    .background(Color.settingsRowBackground)
+                    .cornerRadius(14)
+                }
+
+                // Section 0B: APPEARANCE & THEMES
                 VStack(alignment: .leading, spacing: 8) {
                     Text("APPEARANCE & THEMES")
                         .font(.system(size: 13, weight: .semibold))
@@ -89,13 +134,13 @@ struct UserCustomizationsView: View {
                     
                     NavigationLink(destination: ThemePickerView()) {
                         HStack {
-                            Text("Theme Manager")
+                            Text("Theme Manager (Noir & OLED)")
                                 .font(.system(size: 17, weight: .bold))
                                 .foregroundColor(.white)
                             Spacer()
                             HStack(spacing: 6) {
                                 Circle()
-                                    .fill(Color(uiColor: ThemeManager.shared.primaryColor))
+                                    .fill(Color(uiColor: themeManager.primaryColor))
                                     .frame(width: 14, height: 14)
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 14, weight: .semibold))
@@ -1035,7 +1080,7 @@ struct UserCustomizationsView: View {
         guard let top = UIApplication.shared.topViewController() else { return }
         let alertController = UIAlertController(
             title: NSLocalizedString("Reset adi.pb", comment: ""),
-            message: NSLocalizedString("This will sign you out of Apple ID in SideStore and clear the provisioned adi.pb data from your Keychain. Your active signing certificate will be preserved.", comment: ""),
+            message: NSLocalizedString("This will sign you out of Apple ID in Crepuscolo and clear the provisioned adi.pb data from your Keychain. Your active signing certificate will be preserved.", comment: ""),
             preferredStyle: .alert
         )
         let contentVC = ResetAdiAlertViewController()

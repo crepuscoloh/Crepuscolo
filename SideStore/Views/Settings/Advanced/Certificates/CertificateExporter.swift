@@ -30,11 +30,16 @@ enum CertificateExporter {
     
     static func shareP12(_ cert: ALTCertificate, password: String, onShare: ((URL) -> Void)? = nil, onError: @escaping (String) -> Void) {
         do {
-            let p12Data = try cert.encryptedP12Data(password: password)
+            let p12Data: Data
+            if password.isEmpty {
+                p12Data = try cert.unencryptedP12Data()
+            } else {
+                p12Data = try cert.encryptedP12Data(password: password)
+            }
             share(data: p12Data, filename: (cert.machineName ?? cert.name) + ".p12", onShare: onShare, onError: onError)
         } catch {
-            debugLog("[CertificateExporter] Failed to build encrypted p12 data: \(error)")
-            onError("Failed to build encrypted p12 data: \(error.localizedDescription)")
+            debugLog("[CertificateExporter] Failed to build p12 data: \(error)")
+            onError("Failed to build .p12 data: \(error.localizedDescription)")
         }
     }
     

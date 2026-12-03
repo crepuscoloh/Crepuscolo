@@ -21,6 +21,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate
         // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
         guard let _ = (scene as? UIWindowScene) else { return }
         
+        ThemeManager.shared.applyWindowTheme()
+        AppLockManager.shared.lockIfEnabled()
+
         if let context = connectionOptions.urlContexts.first
         {
             URLHandler.shared.handle(context.url)
@@ -47,6 +50,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate
     func sceneDidBecomeActive(_ scene: UIScene)
     {
         debugLog("[SceneDelegate] sceneDidBecomeActive() invoked")
+        ThemeManager.shared.applyWindowTheme()
+        AppLockManager.shared.unlockIfNeeded()
+
         defer {
             // dump sidebackup logs if any
             Task.detached { await AppDelegate.dumpSideBackupLogsIfNeeded() }
@@ -66,6 +72,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate
         // to restore the scene back to its current state.
         
         guard UIApplication.shared.applicationState == .background else { return }
+        AppLockManager.shared.lockIfEnabled()
         
         // Make sure to update AppDelegate.applicationDidEnterBackground() as well.
 
@@ -79,7 +86,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate
             }
             catch
             {
-                debugLog("[SideStore] Failed to purge logged errors before \(midnightOneMonthAgo). \(error)")
+                debugLog("[Crepuscolo] Failed to purge logged errors before \(midnightOneMonthAgo). \(error)")
             }
         }
         

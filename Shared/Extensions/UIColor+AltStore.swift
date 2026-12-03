@@ -33,14 +33,26 @@ public extension UIColor
     static let altBackground = namedColor("Background")!
 
     static var settingsBackground: UIColor {
+        #if !WIDGET_EXTENSION
+        if ThemeManager.shared.isOLEDBlackEnabled {
+            return .black
+        }
+        #endif
         return namedColor("SettingsBackground")!
     }
 
     static var settingsHighlighted: UIColor {
+        #if !WIDGET_EXTENSION
+        if ThemeManager.shared.isOLEDBlackEnabled {
+            return UIColor(red: 20.0 / 255.0, green: 20.0 / 255.0, blue: 22.0 / 255.0, alpha: 1.0)
+        }
+        #endif
         return namedColor("SettingsHighlighted")!
     }
 
-    static let altInvertedPrimary = namedColor("SettingsHighlighted")!
+    static var altInvertedPrimary: UIColor {
+        return settingsHighlighted
+    }
 }
 
 public extension UIColor

@@ -269,11 +269,12 @@ fakesign: fakesign-apps fakesign-sidebackup
 
 ipa:
 	@echo ''
-	@echo "fake-signing sidestore"
+	@echo "packaging Crepuscolo / SideStore IPA"
 	mkdir -p Payload/SideStore.app
 	cp -R SideStore.xcarchive/Products/Applications/SideStore.app/ Payload/SideStore.app/
-	rm -f     SideStore.ipa
+	rm -f     SideStore.ipa Crepuscolo.ipa
 	zip -r SideStore.ipa Payload
+	cp SideStore.ipa Crepuscolo.ipa
 	rm -rf Payload*/
 
 # Global Variables
@@ -383,5 +384,5 @@ clean-sidebackup:
     #@rm -f AltStore/Resources/SideBackup.ipa
 
 clean: clean-sidebackup
-	@rm -rf SideStore.ipa
+	@rm -rf SideStore.ipa Crepuscolo.ipa
 	@rm -rf build/

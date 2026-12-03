@@ -45,6 +45,8 @@ class CertificatesViewModel: ObservableObject {
     @Published var currentSort: SortOption   = .creationDate
     @Published var isAscending: Bool         = false
     @Published var currentGroup: GroupOption = .none
+    @Published var searchText: String        = ""
+    @Published var filterOption: CertificateFilterOption = .all
     
     @Published var isGlobalHideActive = false {
         didSet { revealedSerials.removeAll() }
@@ -146,6 +148,7 @@ class CertificatesViewModel: ObservableObject {
     
     func deleteLocalCertificate(serialNumber: String) {
         CertificateManager.shared.deleteCertificate(serialNumber: serialNumber)
+        CrepuscoloCertificateVault.shared.deleteMetadata(for: serialNumber)
     }
     
     func loadCertificates(presentingViewController: UIViewController?, isPullToRefresh: Bool = false, completion: (() -> Void)? = nil) {
@@ -497,8 +500,35 @@ class CertificatesViewModel: ObservableObject {
         }
     }
     
+    var filteredCertificates: [ALTX509Certificate] {
+        let trimmedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return certificates.filter { cert in
+            switch filterOption {
+            case .all:
+                break
+            case .signable:
+                guard hasPrivateKey(for: cert) else { return false }
+            case .valid:
+                let status = CrepuscoloCertificateVault.shared.validityStatus(for: cert)
+                if status.isExpired { return false }
+            case .expiringOrExpired:
+                let status = CrepuscoloCertificateVault.shared.validityStatus(for: cert)
+                if !status.isExpiringOrExpired { return false }
+            }
+
+            if trimmedQuery.isEmpty {
+                return true
+            }
+            let alias = CrepuscoloCertificateVault.shared.metadata(for: cert.serialNumber).alias
+            return cert.name.localizedCaseInsensitiveContains(trimmedQuery)
+                || (cert.machineName?.localizedCaseInsensitiveContains(trimmedQuery) ?? false)
+                || cert.serialNumber.localizedCaseInsensitiveContains(trimmedQuery)
+                || alias.localizedCaseInsensitiveContains(trimmedQuery)
+        }
+    }
+
     var groupedCertificatesList: [GroupedCertificates] {
-        let sorted = sortCertificates(certificates)
+        let sorted = sortCertificates(filteredCertificates)
         switch currentGroup {
         case .none:
             return [GroupedCertificates(name: "Certificates", certificates: sorted)]

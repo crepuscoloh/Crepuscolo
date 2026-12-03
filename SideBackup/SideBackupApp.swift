@@ -107,9 +107,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         
         guard let responseURL = components.url else { return }
         
-        guard let scheme = responseURL.scheme, scheme.hasPrefix("sidestore") else {
+        guard let scheme = responseURL.scheme, scheme.hasPrefix("sidestore") || scheme.hasPrefix("crepuscolo") else {
             if let logger = try? ConsoleLog.getConsoleLog() {
-                debugLog(logger, "[SideBackup]: Error: responseURL scheme '\(responseURL.scheme ?? "nil")' does not start with 'sidestore'. Aborting launch.")
+                debugLog(logger, "[SideBackup]: Error: responseURL scheme '\(responseURL.scheme ?? "nil")' does not start with 'crepuscolo' or 'sidestore'. Aborting launch.")
             }
             return
         }
@@ -126,6 +126,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         let targetSideStoreBundleID: String
         if let queryTargetBundleID = queryItems["targetBundleID"] {
             targetSideStoreBundleID = queryTargetBundleID
+        } else if scheme.hasPrefix("crepuscolo-") {
+            targetSideStoreBundleID = String(scheme.dropFirst("crepuscolo-".count))
         } else if scheme.hasPrefix("sidestore-") {
             targetSideStoreBundleID = String(scheme.dropFirst("sidestore-".count))
         } else {

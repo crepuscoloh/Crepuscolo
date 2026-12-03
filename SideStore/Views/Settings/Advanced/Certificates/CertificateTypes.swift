@@ -42,3 +42,11 @@ struct GroupedCertificates: Identifiable {
     let name: String
     let certificates: [ALTX509Certificate]
 }
+
+enum CertificateFilterOption: String, CaseIterable, Identifiable {
+    case all               = "All"
+    case signable          = ".p12"
+    case valid             = "Valid"
+    case expiringOrExpired = "Expiring"
+    var id: String { rawValue }
+}

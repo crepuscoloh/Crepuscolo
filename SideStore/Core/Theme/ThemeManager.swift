@@ -9,6 +9,22 @@
 import UIKit
 import Combine
 
+public enum AppAppearanceMode: String, CaseIterable, Identifiable {
+    case system = "System"
+    case dark   = "Dark"
+    case light  = "Light"
+
+    public var id: String { rawValue }
+
+    public var userInterfaceStyle: UIUserInterfaceStyle {
+        switch self {
+        case .system: return .unspecified
+        case .dark:   return .dark
+        case .light:  return .light
+        }
+    }
+}
+
 public struct ThemePreset: Identifiable, Equatable {
     public let id: String
     public let name: String
@@ -19,13 +35,14 @@ public struct ThemePreset: Identifiable, Equatable {
     }
     
     public static let presets: [ThemePreset] = [
-        ThemePreset(id: "classic", name: "SideStore Teal", hex: "#19D3B5"),
-        ThemePreset(id: "neonViolet", name: "Neon Violet", hex: "#8B5CF6"),
-        ThemePreset(id: "sunsetCrimson", name: "Sunset Crimson", hex: "#EF4444"),
-        ThemePreset(id: "sapphireBlue", name: "Sapphire Blue", hex: "#3B82F6"),
-        ThemePreset(id: "cyberpunkGold", name: "Cyberpunk Gold", hex: "#F59E0B"),
-        ThemePreset(id: "emeraldMint", name: "Emerald Mint", hex: "#10B981"),
-        ThemePreset(id: "electricPink", name: "Electric Pink", hex: "#EC4899")
+        ThemePreset(id: "crepuscoloGraphite", name: "Crepuscolo Graphite", hex: "#6E6E73"),
+        ThemePreset(id: "silverMist", name: "Silver Mist", hex: "#A1A1AA"),
+        ThemePreset(id: "obsidianAsh", name: "Obsidian Ash", hex: "#3A3A3C"),
+        ThemePreset(id: "slateSteel", name: "Slate Steel", hex: "#52525B"),
+        ThemePreset(id: "smokeGray", name: "Smoke Gray", hex: "#8E8E93"),
+        ThemePreset(id: "carbonFrost", name: "Carbon Frost", hex: "#C7C7CC"),
+        ThemePreset(id: "crimsonDusk", name: "Crimson Dusk", hex: "#EF4444"),
+        ThemePreset(id: "sapphireNight", name: "Sapphire Night", hex: "#3B82F6")
     ]
 }
 
@@ -34,16 +51,29 @@ public final class ThemeManager: ObservableObject {
     public static let themeDidChangeNotification = Notification.Name("SideStoreThemeDidChangeNotification")
 
     private static let userDefaultsKey = "userCustomThemeHex"
+    private static let appearanceModeKey = "crepuscoloAppearanceMode"
+    private static let oledBlackKey = "crepuscoloOLEDBlackEnabled"
 
     @Published public var primaryColor: UIColor {
         didSet {
             UserDefaults.standard.set(primaryColor.hexString, forKey: Self.userDefaultsKey)
             NotificationCenter.default.post(name: Self.themeDidChangeNotification, object: primaryColor)
-            DispatchQueue.main.async {
-                if let window = UIApplication.alt_shared?.alt_keyWindow {
-                    window.tintColor = self.primaryColor
-                }
-            }
+            applyWindowTheme()
+        }
+    }
+
+    @Published public var appearanceMode: AppAppearanceMode {
+        didSet {
+            UserDefaults.standard.set(appearanceMode.rawValue, forKey: Self.appearanceModeKey)
+            NotificationCenter.default.post(name: Self.themeDidChangeNotification, object: primaryColor)
+            applyWindowTheme()
+        }
+    }
+
+    @Published public var isOLEDBlackEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(isOLEDBlackEnabled, forKey: Self.oledBlackKey)
+            NotificationCenter.default.post(name: Self.themeDidChangeNotification, object: primaryColor)
         }
     }
 
@@ -54,11 +84,44 @@ public final class ThemeManager: ObservableObject {
         } else {
             self.primaryColor = .defaultAltPrimary
         }
+
+        if let rawMode = UserDefaults.standard.string(forKey: Self.appearanceModeKey),
+           let mode = AppAppearanceMode(rawValue: rawMode) {
+            self.appearanceMode = mode
+        } else {
+            self.appearanceMode = .system
+        }
+
+        self.isOLEDBlackEnabled = UserDefaults.standard.bool(forKey: Self.oledBlackKey)
+    }
+
+    // needs proper testing across multi-window scenes on iPadOS
+    public func applyWindowTheme() {
+        let color = self.primaryColor
+        let style = self.appearanceMode.userInterfaceStyle
+        Task { @MainActor in
+            if let scenes = UIApplication.alt_shared?.connectedScenes {
+                for scene in scenes {
+                    guard let windowScene = scene as? UIWindowScene else { continue }
+                    for window in windowScene.windows {
+                        window.tintColor = color
+                        window.overrideUserInterfaceStyle = style
+                    }
+                }
+            } else if let window = UIApplication.alt_shared?.alt_keyWindow {
+                window.tintColor = color
+                window.overrideUserInterfaceStyle = style
+            }
+        }
     }
 
     public func resetToDefault() {
         self.primaryColor = .defaultAltPrimary
+        self.appearanceMode = .system
+        self.isOLEDBlackEnabled = false
         UserDefaults.standard.removeObject(forKey: Self.userDefaultsKey)
+        UserDefaults.standard.removeObject(forKey: Self.appearanceModeKey)
+        UserDefaults.standard.removeObject(forKey: Self.oledBlackKey)
     }
 }
 
